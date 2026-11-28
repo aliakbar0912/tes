@@ -1,37 +1,19 @@
 const $ = id => document.getElementById(id);
-let currentCall = null;
-function b64ToBytes(base64) { const pad = '='.repeat((4 - base64.length % 4) % 4); const raw = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))); }
-function setStatus(message, ok=false) { $('status').textContent = message; $('dot').className = ok ? 'dot ok' : 'dot'; }
-function showCall(agent, callId) { currentCall = {agent, callId}; $('agentName').textContent = agent || 'OpenMausBot Agent'; $('home').classList.add('hidden'); $('incoming').classList.remove('hidden'); $('callResult').textContent = 'Prototype UI only — voice is not connected yet.'; }
-function showHome() { $('incoming').classList.add('hidden'); $('home').classList.remove('hidden'); }
-async function init() {
-  if ('serviceWorker' in navigator) await navigator.serviceWorker.register('/sw.js');
-  const params = new URLSearchParams(location.search);
-  if (params.has('call')) showCall(params.get('agent') || 'OpenMausBot Agent', params.get('call'));
-  try {
-    const r = await fetch('/api/config'); const cfg = await r.json();
-    if (!cfg.configured) { setStatus('Server VAPID keys not configured'); return; }
-    $('testPush').disabled = false;
-    const reg = await navigator.serviceWorker.ready;
-    const existing = await reg.pushManager.getSubscription();
-    if (existing) { await saveSubscription(existing); $('subState').textContent = 'Subscribed on this device'; setStatus('Push notifications ready', true); }
-    else setStatus('Ready — enable notifications');
-  } catch (e) { setStatus('Could not reach push server'); }
-}
-async function saveSubscription(sub) { const r = await fetch('/api/subscribe', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)}); if (!r.ok) throw new Error('Could not save subscription'); }
-$('enable').addEventListener('click', async () => {
-  try {
-    if (!('Notification' in window) || !('PushManager' in window)) throw new Error('Web Push is not supported in this browser. On iPhone, install this app to Home Screen and open it from there.');
-    const permission = await Notification.requestPermission(); if (permission !== 'granted') throw new Error('Notification permission was not granted.');
-    const cfg = await (await fetch('/api/config')).json(); if (!cfg.configured) throw new Error('VAPID keys missing on server.');
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToBytes(cfg.publicKey)});
-    await saveSubscription(sub); $('subState').textContent = 'Subscribed on this device'; $('testPush').disabled = false; setStatus('Push notifications enabled', true);
-  } catch(e) { alert(e.message); }
-});
-$('testPush').addEventListener('click', async () => { try { const r = await fetch('/api/test-message',{method:'POST'}); const d=await r.json(); if(!r.ok) throw new Error(d.error); alert(`Test push sent to ${d.sent} device(s). Keep this PWA installed and allow notifications.`); } catch(e) { alert(e.message); } });
-$('installHelp').addEventListener('click',()=>alert('On iPhone: open this HTTPS website in Safari → Share → Add to Home Screen → open the installed icon → tap Enable push notifications.'));
-$('answer').addEventListener('click',()=>{ $('callResult').textContent='Answered in demo UI. Actual voice needs your LiveKit/WebRTC connection to be integrated.'; $('answer').textContent='Connected (demo)'; $('answer').disabled=true; });
-$('decline').addEventListener('click',()=>{ history.replaceState({},'', '/'); showHome(); });
+let ringTimer = null, audioCtx = null, callStartedAt = 0, durationTimer = null;
+function b64ToBytes(base64) { const pad='='.repeat((4-base64.length%4)%4); const raw=atob((base64+pad).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...raw].map(c=>c.charCodeAt(0))); }
+function setStatus(message,ok=false){$('status').textContent=message;$('dot').className=ok?'dot ok':'dot';}
+function stopRinging(){if(ringTimer)clearInterval(ringTimer);ringTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;}if(navigator.vibrate)navigator.vibrate(0);}
+function beep(){try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=660;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.12,audioCtx.currentTime+.03);g.gain.setValueAtTime(.12,audioCtx.currentTime+.22);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.32);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.34);}catch{}}
+function showCall(agent,callId){stopRinging();$('agentName').textContent=agent||'OpenMausBot Agent';$('home').classList.add('hidden');$('incoming').classList.remove('hidden');$('callResult').textContent='Fake test call — no microphone or real voice connection.';$('callState').textContent='is calling you…';$('callTimer').textContent='Incoming call';$('answer').disabled=false;$('answer').textContent='Answer';$('decline').textContent='Decline';beep();ringTimer=setInterval(()=>{if(document.visibilityState==='visible')beep();if(navigator.vibrate)navigator.vibrate([250,150,250]);},1800);}
+function showHome(){stopRinging();$('incoming').classList.add('hidden');$('home').classList.remove('hidden');}
+async function saveSubscription(sub){const r=await fetch('/api/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});if(!r.ok)throw new Error('Could not save subscription');}
+async function init(){if('serviceWorker'in navigator)await navigator.serviceWorker.register('/sw.js');const p=new URLSearchParams(location.search);if(p.has('call'))showCall(p.get('agent')||'OpenMausBot Agent',p.get('call'));try{const cfg=await(await fetch('/api/config')).json();if(!cfg.configured){setStatus('Server VAPID keys not configured');return;}$('testPush').disabled=false;$('sendCallPush').disabled=false;const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await saveSubscription(sub);$('subState').textContent='Subscribed on this device';setStatus('Push notifications ready',true);}else setStatus('Ready — enable notifications');}catch{setStatus('Could not reach push server');}}
+$('enable').addEventListener('click',async()=>{try{if(!('Notification'in window)||!('PushManager'in window))throw Error('Web Push is not supported. On iPhone, install this app to Home Screen and open it there.');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Notification permission was not granted.');const cfg=await(await fetch('/api/config')).json();if(!cfg.configured)throw Error('VAPID keys missing on server.');const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(cfg.publicKey)});await saveSubscription(sub);$('subState').textContent='Subscribed on this device';$('testPush').disabled=false;$('sendCallPush').disabled=false;setStatus('Push notifications enabled',true);}catch(e){alert(e.message);}});
+$('fakeCall').addEventListener('click',()=>showCall('Maus Demo Agent',`fake-${Date.now()}`));
+$('sendCallPush').addEventListener('click',async()=>{try{const r=await fetch('/api/send-call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'Maus Demo Agent',callId:`push-${Date.now()}`})});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not send call push');alert(`Incoming-call push sent to ${d.sent} subscribed device(s). Leave this PWA and test while using another app.`);}catch(e){alert(e.message);}});
+$('testPush').addEventListener('click',async()=>{try{const r=await fetch('/api/test-message',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.error);alert(`Test push sent to ${d.sent} device(s).`);}catch(e){alert(e.message);}});
+$('installHelp').addEventListener('click',()=>alert('On iPhone: open this HTTPS website in Safari → Share → Add to Home Screen → open the installed icon → Enable push notifications.'));
+$('answer').addEventListener('click',()=>{stopRinging();$('callState').textContent='Connected (demo)';$('callTimer').textContent='00:00';$('callResult').textContent='You answered the fake call. No microphone or real voice is connected.';$('answer').textContent='Answered';$('answer').disabled=true;$('decline').textContent='End call';callStartedAt=Date.now();durationTimer=setInterval(()=>{const s=Math.floor((Date.now()-callStartedAt)/1000);$('callTimer').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;},1000);});
+$('decline').addEventListener('click',()=>{showHome();history.replaceState({},'','/');});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopRinging();});
 init().catch(e=>setStatus(e.message));

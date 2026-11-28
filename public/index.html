@@ -12,15 +12,18 @@
 <div class="title">Test incoming calls</div><div class="desc">Install this web app on your iPhone Home Screen, enable notifications, then send a test call from this page or your server.</div>
 <button id="installHelp" class="btn secondary">How to install on iPhone</button>
 <button id="enable" class="btn">Enable push notifications</button>
+<button id="fakeCall" class="btn green">Simulate fake incoming call</button>
+<button id="sendCallPush" class="btn secondary" disabled>Send incoming-call push to iPhone</button>
 <button id="testPush" class="btn secondary" disabled>Send test notification</button>
 <div class="pill" id="subState">Not subscribed yet</div>
 </section>
 <section id="incoming" class="panel hidden center">
 <div class="status" style="justify-content:center"><span class="dot ok"></span> INCOMING WEB CALL</div>
-<div class="avatar">🤖</div><div id="agentName" class="callname">OpenMausBot Agent</div><div class="callstate">is calling you…</div>
+<div class="avatar">🤖</div><div id="agentName" class="callname">OpenMausBot Agent</div><div id="callState" class="callstate">is calling you…</div>
+<div id="callTimer" class="pill">Incoming call</div>
 <div class="actions"><button id="decline" class="btn red">Decline</button><button id="answer" class="btn green">Answer</button></div>
-<div id="callResult" class="desc" style="margin-top:18px">Prototype UI only — voice is not connected yet.</div>
+<div id="callResult" class="desc" style="margin-top:18px">Fake test call — no microphone or real voice connection.</div>
 </section>
-<p class="note">Important: iOS Web Push shows a system notification. Tapping it opens this web call screen. iOS does not let a PWA force a WhatsApp-style full-screen incoming-call UI over other apps or guarantee background ringing like native PushKit + CallKit.</p>
+<p class="note">Fake call is an in-app UI simulation. The push button tests the iPhone notification; tapping that notification opens this call screen. This does not create a real cellular/WhatsApp-style call.</p><p class="note">Important: iOS Web Push shows a system notification. Tapping it opens this web call screen. iOS does not let a PWA force a WhatsApp-style full-screen incoming-call UI over other apps or guarantee background ringing like native PushKit + CallKit.</p>
 </main>
 <script src="/app.js"></script></body></html>

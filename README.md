@@ -19,7 +19,7 @@ A small proof-of-concept to test whether iPhone Home Screen web push notificatio
 6. Run `npm start`.
 7. Put it behind HTTPS (Dokploy + domain + TLS/Let's Encrypt). Do not expose the app over plain HTTP for iPhone push testing.
 8. Open the HTTPS URL in Safari on iPhone → Share → Add to Home Screen → launch the Home Screen icon → Enable push notifications.
-9. Tap **Send test notification**. If it arrives while you are using another app, the web push path works.
+9. Tap **Simulate fake incoming call** to preview the call screen while the PWA is open. Tap **Send incoming-call push to iPhone** to send a push alert; test it while using another app, then tap the notification to open the call screen. Answer/Decline are demo controls only; no audio/LiveKit session is connected.
 
 ## Send a test incoming-call alert
 
